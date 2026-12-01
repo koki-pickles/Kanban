@@ -1,0 +1,20 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Build
+target/
+out/
+build/
+*.class
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Course material (local only)
+study/
