@@ -3,9 +3,9 @@
 Projet fil rouge — Programmation Avancée Java (Coding Factory by ESIEE-IT).
 
 ## Équipe
-- 
-- 
-- 
+- Cyrine 
+- Kenza
+- Yvonne
 
 ## Lancer le projet
 ```bash
