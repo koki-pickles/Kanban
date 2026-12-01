@@ -1,6 +1,6 @@
 package fr.codingfactory.kanban.model;
 
-public class Statut {
+public enum Statut {
     A_FAIRE("À faire"),
     EN_COURS("En cours"),
     EN_REVUE("En revue"),
