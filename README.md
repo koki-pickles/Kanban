@@ -18,9 +18,14 @@ mvn exec:java -Dexec.mainClass=fr.codingfactory.kanban.App
 
 **Q1. Pourquoi un record pour Utilisateur mais pas pour Tache ?**
 
+Un record est immuable, et un utilisateur ne change jamais après sa création. Une tâche, elle, change au cours de sa vie (statut, assignation, priorité, étiquettes). Elle a donc besoin de setters et de méthodes qui la modifient, ce qu'un record ne permet pas.
+
 **Q2. Que se passerait-il dans un HashSet<Tache> si equals utilisait aussi le statut, et qu'on changeait le statut d'une tâche après l'avoir ajoutée ?**
+Le hashCode de la tâche changerait après son ajout. Le HashSet la chercherait alors dans la mauvaise case : contains et remove renverraient false alors que la tâche est bien dans l'ensemble. On pourrait même l'ajouter une deuxième fois.
 
 **Q3. Pourquoi getTaches() ne renvoie-t-il pas directement la liste interne ?**
+
+Si on renvoyait la liste interne, le code appelant pourrait la modifier directement (getTaches().add(...), clear()…). Il contournerait ainsi les règles de ajouterTache, comme l'interdiction des doublons. Une vue non modifiable protège l'état interne du projet (encapsulation).
 
 **Q4. Pourquoi la borne T extends Identifiable<ID> est-elle nécessaire dans InMemoryRepository ?**
 
