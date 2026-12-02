@@ -1,5 +1,6 @@
 package fr.codingfactory.kanban.model;
 
+import fr.codingfactory.kanban.exception.TransitionInvalideException;
 import fr.codingfactory.kanban.repository.Identifiable;
 
 import java.time.LocalDate;
@@ -46,8 +47,12 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
 
     public void changerStatut(Statut nouveauStatut) {
         Objects.requireNonNull(nouveauStatut);
-        // Partie 3 : ajouter ici les contrôles de transition
-        // (TERMINEE -> A_FAIRE et A_FAIRE -> TERMINEE interdits)
+        // Règles codées avec des if : à refactoriser mardi avec le pattern State
+        boolean retourEnArriere = statut == Statut.TERMINEE && nouveauStatut == Statut.A_FAIRE;
+        boolean sautDirect = statut == Statut.A_FAIRE && nouveauStatut == Statut.TERMINEE;
+        if (retourEnArriere || sautDirect) {
+            throw new TransitionInvalideException(statut, nouveauStatut);
+        }
         this.statut = nouveauStatut;
     }
 

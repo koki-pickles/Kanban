@@ -29,4 +29,17 @@ Si on renvoyait la liste interne, le code appelant pourrait la modifier directem
 
 **Q4. Pourquoi la borne T extends Identifiable<ID> est-elle nécessaire dans InMemoryRepository ?**
 
+Pour ranger une entité dans la Map, save a besoin de sa clé : `donnees.put(entite.getId(), entite)`. Sans la borne, T pourrait être n'importe quel type et le compilateur refuserait l'appel à `getId()` (« cannot find symbol »). La borne garantit que tout T sait donner son identifiant, et que cet identifiant est bien du type ID utilisé comme clé.
+
 **Q5. Pourquoi Predicate<? super T> plutôt que Predicate<T> ? Exemple d'appel qui ne compilerait pas sans le joker.**
+
+Le prédicat consomme des T (il les reçoit pour les tester) : d'après la règle PECS (Consumer Super), un prédicat écrit pour un super-type de T convient aussi. Exemple :
+
+```java
+Predicate<Object> nonNull = o -> o != null;
+Repository<Tache, Long> taches = new InMemoryRepository<>();
+taches.findAll(nonNull);   // OK avec Predicate<? super Tache>
+                           // erreur avec Predicate<Tache> : Predicate<Object> n'est pas un Predicate<Tache>
+```
+
+Cela permet de réutiliser des prédicats génériques (sur Object, ou sur Identifiable<Long> comme `e -> e.getId() > 5`) pour toutes les entités.
