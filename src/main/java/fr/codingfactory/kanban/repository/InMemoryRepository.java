@@ -3,20 +3,26 @@ package fr.codingfactory.kanban.repository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 
+/**
+ * Implémentation en mémoire. Une LinkedHashMap conserve l'ordre d'insertion,
+ * ce qui rend les affichages prévisibles.
+ */
 public class InMemoryRepository<T extends Identifiable<ID>, ID> implements Repository<T, ID> {
 
-    // LinkedHashMap : conserve l'ordre d'insertion
     private final Map<ID, T> donnees = new LinkedHashMap<>();
 
     @Override
     public T save(T entite) {
-        if (entite == null || entite.getId() == null) {
-            throw new IllegalArgumentException("Impossible d'enregistrer une entité null ou sans identifiant");
+        Objects.requireNonNull(entite, "Entité nulle");
+        ID id = entite.getId();               // possible grâce à la borne Identifiable<ID>
+        if (id == null) {
+            throw new IllegalArgumentException("Entité sans identifiant");
         }
-        donnees.put(entite.getId(), entite);   // ajoute ou remplace
+        donnees.put(id, entite);
         return entite;
     }
 
@@ -32,7 +38,7 @@ public class InMemoryRepository<T extends Identifiable<ID>, ID> implements Repos
 
     @Override
     public List<T> findAll(Predicate<? super T> filtre) {
-        return donnees.values().stream().filter(filtre).toList();
+        return donnees.values().stream().filter(filtre).toList();  // toList() : non modifiable
     }
 
     @Override

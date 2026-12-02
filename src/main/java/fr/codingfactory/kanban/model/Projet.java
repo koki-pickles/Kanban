@@ -1,11 +1,11 @@
 package fr.codingfactory.kanban.model;
 
+import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.repository.Identifiable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 public class Projet implements Identifiable<Long> {
 
@@ -14,25 +14,35 @@ public class Projet implements Identifiable<Long> {
     private final List<Tache> taches = new ArrayList<>();
 
     public Projet(Long id, String nom) {
+        if (id == null) {
+            throw new IllegalArgumentException("L'identifiant est obligatoire");
+        }
         if (nom == null || nom.isBlank()) {
-            throw new IllegalArgumentException("Le nom du projet est obligatoire");
+            throw new IllegalArgumentException("Le nom est obligatoire");
         }
         this.id = id;
         this.nom = nom;
     }
 
-    public void ajouterTache(Tache tache) {
-        Objects.requireNonNull(tache);
-        if (taches.contains(tache)) {      // utilise equals → comparaison par id
-            throw new IllegalArgumentException("La tâche #" + tache.getId() + " est déjà dans le projet");
+    /** @return false si la tâche était déjà dans le projet */
+    public boolean ajouterTache(Tache tache) {
+        if (tache == null) {
+            throw new IllegalArgumentException("Tâche nulle");
         }
-        taches.add(tache);
+        if (taches.contains(tache)) {      // contains s'appuie sur equals (id)
+            return false;
+        }
+        return taches.add(tache);
     }
 
-    public boolean retirerTache(Long id) {
-        return taches.removeIf(t -> t.getId().equals(id));
+    public void retirerTache(Long idTache) {
+        boolean retiree = taches.removeIf(t -> t.getId().equals(idTache));
+        if (!retiree) {
+            throw new TacheIntrouvableException(idTache);
+        }
     }
 
+    /** Vue non modifiable : on ne peut ajouter une tâche que par ajouterTache. */
     public List<Tache> getTaches() {
         return Collections.unmodifiableList(taches);
     }
@@ -40,17 +50,18 @@ public class Projet implements Identifiable<Long> {
     @Override
     public Long getId() { return id; }
     public String getNom() { return nom; }
+    public void setNom(String nom) { this.nom = nom; }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Projet autre)) return false;
-        return Objects.equals(id, autre.id);
+        return id.equals(autre.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hashCode(id);
+        return id.hashCode();
     }
 
     @Override

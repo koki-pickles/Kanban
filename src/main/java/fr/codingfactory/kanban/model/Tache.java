@@ -6,66 +6,104 @@ import fr.codingfactory.kanban.repository.Identifiable;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
+/**
+ * Une tâche du Kanban. Elle est mutable (statut, assignation, priorité) :
+ * ce ne peut donc pas être un record.
+ */
 public class Tache implements Identifiable<Long>, Comparable<Tache> {
 
-    // Priorité décroissante, puis échéance la plus proche, sans échéance en dernier
+    /**
+     * Ordre naturel : priorité décroissante, puis échéance la plus proche
+     * (les tâches sans échéance en dernier), puis identifiant.
+     * Le dernier critère garantit que compareTo ne renvoie 0 que pour
+     * deux tâches égales au sens de equals (même id).
+     */
     private static final Comparator<Tache> ORDRE_NATUREL =
             Comparator.comparing(Tache::getPriorite).reversed()
                     .thenComparing(Tache::getEcheance,
-                            Comparator.nullsLast(Comparator.naturalOrder()));
+                                   Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(Tache::getId);
 
     private final Long id;
     private String titre;
     private String description;
-    private Statut statut;
+    private Statut statut = Statut.A_FAIRE;
     private Priorite priorite;
-    private LocalDate echeance;
-    private Utilisateur assigne;
-    private final Set<String> etiquettes = new HashSet<>();
+    private LocalDate echeance;          // peut être null
+    private Utilisateur assigne;         // peut être null
+    private final Set<String> etiquettes = new TreeSet<>();
 
-    public Tache(Long id, String titre, String description, Priorite priorite, LocalDate echeance) {
+    public Tache(Long id, String titre, Priorite priorite) {
+        this(id, titre, "", priorite, null);
+    }
+
+    public Tache(Long id, String titre, String description,
+                 Priorite priorite, LocalDate echeance) {
+        if (id == null) {
+            throw new IllegalArgumentException("L'identifiant est obligatoire");
+        }
         if (titre == null || titre.isBlank()) {
             throw new IllegalArgumentException("Le titre est obligatoire");
+        }
+        if (priorite == null) {
+            throw new IllegalArgumentException("La priorité est obligatoire");
         }
         this.id = id;
         this.titre = titre;
         this.description = description;
-        this.priorite = Objects.requireNonNull(priorite, "La priorité est obligatoire");
-        this.echeance = echeance;          // peut être null
-        this.statut = Statut.A_FAIRE;      // toujours A_FAIRE à la création
+        this.priorite = priorite;
+        this.echeance = echeance;
     }
 
     // ---------- Méthodes métier ----------
 
     public void assigner(Utilisateur utilisateur) {
-        this.assigne = utilisateur;        // null = désassigner
+        this.assigne = utilisateur;
     }
 
-    public void changerStatut(Statut nouveauStatut) {
-        Objects.requireNonNull(nouveauStatut);
-        // Règles codées avec des if : à refactoriser mardi avec le pattern State
-        boolean retourEnArriere = statut == Statut.TERMINEE && nouveauStatut == Statut.A_FAIRE;
-        boolean sautDirect = statut == Statut.A_FAIRE && nouveauStatut == Statut.TERMINEE;
-        if (retourEnArriere || sautDirect) {
-            throw new TransitionInvalideException(statut, nouveauStatut);
+    /**
+     * Change le statut en respectant deux règles :
+     * une tâche terminée ne revient pas « à faire »,
+     * une tâche « à faire » ne peut pas être terminée directement.
+     * Une violation lève TransitionInvalideException (-> 409 dans l'API).
+     */
+    public void changerStatut(Statut nouveau) {
+        if (nouveau == null) {
+            throw new IllegalArgumentException("Le statut est obligatoire");
         }
-        this.statut = nouveauStatut;
+        if (statut == Statut.TERMINEE && nouveau == Statut.A_FAIRE) {
+            throw new TransitionInvalideException(statut, nouveau);
+        }
+        if (statut == Statut.A_FAIRE && nouveau == Statut.TERMINEE) {
+            throw new TransitionInvalideException(statut, nouveau);
+        }
+        this.statut = nouveau;
     }
 
     public void ajouterEtiquette(String etiquette) {
-        if (etiquette != null && !etiquette.isBlank()) {
-            etiquettes.add(etiquette);     // Set : pas de doublon
+        if (etiquette == null || etiquette.isBlank()) {
+            throw new IllegalArgumentException("Étiquette vide");
         }
+        etiquettes.add(etiquette.trim().toLowerCase());
     }
 
+    /** En retard : échéance dépassée et tâche non terminée. */
     public boolean estEnRetard() {
+        return estEnRetard(LocalDate.now());
+    }
+
+    /** Variante qui facilite les tests : on fixe la date du jour. */
+    public boolean estEnRetard(LocalDate aujourdhui) {
         return echeance != null
-                && echeance.isBefore(LocalDate.now())
+                && echeance.isBefore(aujourdhui)
                 && statut != Statut.TERMINEE;
+    }
+
+    public boolean estTerminee() {
+        return statut == Statut.TERMINEE;
     }
 
     // ---------- Getters / setters ----------
@@ -79,17 +117,21 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
     public LocalDate getEcheance() { return echeance; }
     public Utilisateur getAssigne() { return assigne; }
 
+    /** Vue non modifiable : on ne peut pas contourner ajouterEtiquette. */
     public Set<String> getEtiquettes() {
         return Collections.unmodifiableSet(etiquettes);
     }
 
-    public void setPriorite(Priorite priorite) {
-        this.priorite = Objects.requireNonNull(priorite);
+    public void setTitre(String titre) {
+        if (titre == null || titre.isBlank()) {
+            throw new IllegalArgumentException("Le titre est obligatoire");
+        }
+        this.titre = titre;
     }
 
-    public void setEcheance(LocalDate echeance) {
-        this.echeance = echeance;
-    }
+    public void setDescription(String description) { this.description = description; }
+    public void setPriorite(Priorite priorite) { this.priorite = priorite; }
+    public void setEcheance(LocalDate echeance) { this.echeance = echeance; }
 
     // ---------- equals / hashCode / compareTo / toString ----------
 
@@ -97,12 +139,12 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Tache autre)) return false;
-        return Objects.equals(id, autre.id);
+        return id.equals(autre.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hashCode(id);
+        return id.hashCode();
     }
 
     @Override
