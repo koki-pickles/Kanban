@@ -84,6 +84,10 @@ public class Tache implements Comparable<Tache> {
     @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Commentaire> commentaires = new ArrayList<>();
 
+
+    @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ChangementStatut> historique = new ArrayList<>();
+
     /** Réservé à JPA. */
     protected Tache() {
     }
