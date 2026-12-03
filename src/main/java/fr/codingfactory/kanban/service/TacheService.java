@@ -9,10 +9,15 @@ import fr.codingfactory.kanban.repository.CommentaireRepository;
 import fr.codingfactory.kanban.repository.TacheRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -41,6 +46,27 @@ public class TacheService {
     /** Toutes les tâches, dans l'ordre naturel (priorité puis échéance). */
     public List<Tache> lister() {
         return taches.findAll().stream().sorted().toList();
+    }
+
+    // US-11 : tri et pagination des tâches
+    public Page<Tache> listerPage(int numeroPage, int taillePage,
+                                 String champTri, boolean croissant) {
+        if (numeroPage < 0 || taillePage <= 0) {
+            throw new IllegalArgumentException("Numéro ou taille de page invalide");
+        }
+
+        if (champTri == null || !List.of("id", "titre", "echeance").contains(champTri)) {
+            throw new IllegalArgumentException("Champ de tri invalide");
+        }
+
+        Sort.Direction direction = croissant ? Sort.Direction.ASC : Sort.Direction.DESC;
+        Sort tri = Sort.by(direction, champTri);
+        if (!"id".equals(champTri)) {
+            tri = tri.and(Sort.by("id"));
+        }
+        Pageable pageable = PageRequest.of(numeroPage, taillePage, tri);
+
+        return taches.findAll(pageable);
     }
 
     public List<Tache> parStatut(Statut statut) {
@@ -158,7 +184,7 @@ public class TacheService {
         String motNettoye = videEnNull(mot);
         String etiquetteNettoyee = videEnNull(etiquette);
         if (etiquetteNettoyee != null) {
-            etiquetteNettoyee = etiquetteNettoyee.toLowerCase();   // stockées en minuscules
+            etiquetteNettoyee = etiquetteNettoyee.toLowerCase(Locale.ROOT);
         }
         return taches.rechercher(statut, priorite, assigneId, motNettoye, etiquetteNettoyee)
                 .stream().sorted().toList();
@@ -177,6 +203,7 @@ public class TacheService {
     }
 
     public List<Commentaire> commentaires(Long tacheId) {
+        trouver(tacheId);
         return commentaires.findByTacheIdOrderByDateAsc(tacheId);
     }
 
@@ -190,12 +217,14 @@ public class TacheService {
     }
 
     /** US-9 : charge par personne, calculée par la base. */
-    public List<ChargeUtilisateur> chargeParUtilisateur() { return
-            taches.chargeParUtilisateur(); }
+    public List<ChargeUtilisateur> chargeParUtilisateur() {
+        return taches.chargeParUtilisateur();
+    }
 
     /** US-9 : tâches en retard, calculées par la base. */
     public List<Tache> enRetard() {
-        return taches.enRetard(LocalDate.now()); }
+        return taches.enRetard(LocalDate.now());
+    }
 
     // ---------- US-10 : limite de tâches en cours par personne ----------
 

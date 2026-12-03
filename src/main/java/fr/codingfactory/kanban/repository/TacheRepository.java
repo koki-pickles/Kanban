@@ -57,33 +57,23 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
                            @Param("etiquette") String etiquette);
 
 
-    //===== US-9 : stats calculated by DB
+    // ---------- US-9 : statistiques calculées par la base ----------
 
-    @Query("""                                                                       
-           select new fr.codingfactory.kanban.service.ChargeUtilisateur(a.nom,      
-   count(t))                                                                        
-           from Tache t join t.assigne a                                            
-           where t.statut <> fr.codingfactory.kanban.model.Statut.TERMINEE          
-           group by a.id, a.nom                                                     
-           order by a.nom                                                           
-           """)
+    @Query("""
+            select new fr.codingfactory.kanban.service.ChargeUtilisateur(a.id, a.nom, count(t))
+            from Tache t join t.assigne a
+            where t.statut <> fr.codingfactory.kanban.model.Statut.TERMINEE
+            group by a.id, a.nom
+            order by a.nom, a.id
+            """)
     List<ChargeUtilisateur> chargeParUtilisateur();
 
 
-    @Query("""                                                                         
-           select t from Tache t                                                      
-           where t.echeance < :aujourdhui and t.statut <>                             
-   fr.codingfactory.kanban.model.Statut.TERMINEE                                      
-           order by t.echeance                                                        
-           """)
+    @Query("""
+            select t from Tache t
+            where t.echeance < :aujourdhui
+              and t.statut <> fr.codingfactory.kanban.model.Statut.TERMINEE
+            order by t.echeance, t.id
+            """)
     List<Tache> enRetard(@Param("aujourdhui") LocalDate aujourdhui);
-
-
-
-
-
-
-
-
-
 }

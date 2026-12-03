@@ -13,6 +13,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class KanbanApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(KanbanApplication.class, args);
+        // run attend la fin du menu console ; fermer ensuite arrête aussi Tomcat et H2.
+        var contexte = SpringApplication.run(KanbanApplication.class, args);
+        contexte.close();
     }
 }
