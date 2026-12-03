@@ -37,7 +37,7 @@ public class Utilisateur {
             throw new IllegalArgumentException("Email invalide : " + email);
         }
         this.nom = nom;
-        this.email = email;
+        this.email = email.toLowerCase();   // comme la vérification IgnoreCase : la contrainte UNIQUE suit
     }
 
     public Long getId() { return id; }

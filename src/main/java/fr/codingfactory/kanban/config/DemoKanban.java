@@ -60,6 +60,7 @@ public class DemoKanban implements CommandLineRunner {
         }
 
         demoRecherche();
+        demoUtilisateurs();
         demoProjetsEtCommentaires();
 
         System.out.println("\n--- Statistiques ---");
@@ -127,6 +128,19 @@ public class DemoKanban implements CommandLineRunner {
 
         System.out.println("\nTâches EN_COURS (countByStatut) : "
                 + tacheService.compterParStatut(Statut.EN_COURS));
+    }
+
+    /** US-3 : lister les utilisateurs, refuser un email déjà pris. */
+    private void demoUtilisateurs() {
+        System.out.println("\n--- Utilisateurs ---");
+        utilisateurService.lister().forEach(System.out::println);
+
+        System.out.println("\n--- Création avec un email déjà pris ---");
+        try {
+            utilisateurService.creer("Alice bis", "ALICE@kanban.fr");
+        } catch (KanbanException e) {
+            System.out.println("Refusé : " + e.getMessage());
+        }
     }
 
     /** Bonus : projets (US-5) et commentaires (US-6). */
