@@ -19,6 +19,12 @@ import java.util.Scanner;
 @Order(2)                       // 1 is demokanban config
 public class MenuConsole implements CommandLineRunner {
 
+    // Codes couleur ANSI (console IntelliJ et terminaux Linux)
+    private static final String RESET = "\u001B[0m";
+    private static final String ROUGE = "\u001B[31m";
+    private static final String VERT = "\u001B[32m";
+    private static final String CYAN = "\u001B[36m";
+
     private final TacheService tacheService;
     private final Scanner scanner = new Scanner(System.in);
 
@@ -39,7 +45,7 @@ public class MenuConsole implements CommandLineRunner {
                     default -> System.out.println("Choix inconnu");
                 }
             } catch (KanbanException | IllegalArgumentException | DateTimeParseException e) {
-                System.out.println("Erreur : " + e.getMessage());
+                System.out.println(ROUGE + "Erreur : " + e.getMessage() + RESET);
             }
         }
     }
@@ -63,12 +69,17 @@ public class MenuConsole implements CommandLineRunner {
     }
 
     private void afficherMenu() {
-        System.out.println("\n===== MENU =====");
-        System.out.println("1. Lister");
-        System.out.println("2. Créer");
-        System.out.println("3. Faire avancer");
-        System.out.println("4. Rechercher");
-        System.out.println("0. Quitter");
+        System.out.println(CYAN + """
+
+                ╔════════════════════╗
+                ║       KANBAN       ║
+                ╠════════════════════╣
+                ║  1. Lister         ║
+                ║  2. Créer          ║
+                ║  3. Faire avancer  ║
+                ║  4. Rechercher     ║
+                ║  0. Quitter        ║
+                ╚════════════════════╝""" + RESET);
     }
 
     private void lister() {
@@ -90,13 +101,13 @@ public class MenuConsole implements CommandLineRunner {
         Tache t = tacheService.creer(titre, description, priorite,
                 echeance == null ? null : LocalDate.parse(echeance),
                 etiquettes == null ? new String[0] : etiquettes.split("\\s*,\\s*"));
-        System.out.println("Créée : " + t);
+        System.out.println(VERT + "Créée : " + t + RESET);
     }
 
     private void faireAvancer() {
         long id = lireEntier("Id de la tâche :");
         Statut statut = lireEnum("Nouveau statut", Statut.class);
-        System.out.println("Modifiée : " + tacheService.changerStatut(id, statut));
+        System.out.println(VERT + "Modifiée : " + tacheService.changerStatut(id, statut) + RESET);
     }
 
     private void rechercher() {
