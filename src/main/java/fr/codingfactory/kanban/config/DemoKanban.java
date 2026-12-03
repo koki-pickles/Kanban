@@ -166,6 +166,17 @@ public class DemoKanban implements CommandLineRunner {
             System.out.println("Refus attendu : " + e.getMessage());
         }
 
+        System.out.println("\n=== US-8 : Historique des statuts ===");
+
+        tacheService.changerStatut(id, Statut.EN_REVUE);
+        tacheService.changerStatut(id, Statut.TERMINEE);
+
+// Vérifier qu'un statut inchangé ne crée pas de doublon
+        tacheService.changerStatut(id, Statut.TERMINEE);
+
+        tacheService.historique(id)
+                .forEach(System.out::println);
+
         // 7. Supprimer la tâche
         tacheService.supprimer(id);
 

@@ -2,13 +2,11 @@ package fr.codingfactory.kanban.service;
 
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.exception.UtilisateurIntrouvableException;
-import fr.codingfactory.kanban.model.Commentaire;
-import fr.codingfactory.kanban.model.Priorite;
-import fr.codingfactory.kanban.model.Statut;
-import fr.codingfactory.kanban.model.Tache;
-import fr.codingfactory.kanban.model.Utilisateur;
+import fr.codingfactory.kanban.model.*;
+import fr.codingfactory.kanban.repository.ChangementStatutRepository;
 import fr.codingfactory.kanban.repository.CommentaireRepository;
 import fr.codingfactory.kanban.repository.TacheRepository;
+import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -24,12 +22,14 @@ public class TacheService {
     private final TacheRepository taches;
     private final CommentaireRepository commentaires;
     private final UtilisateurService utilisateurs;
+    private final ChangementStatutRepository changementsStatut;
 
     public TacheService(TacheRepository taches, CommentaireRepository commentaires,
-                        UtilisateurService utilisateurs) {
+                        UtilisateurService utilisateurs, ChangementStatutRepository changementsStatut) {
         this.taches = taches;
         this.commentaires = commentaires;
         this.utilisateurs = utilisateurs;
+        this.changementsStatut = changementsStatut;
     }
 
     /** Toutes les tâches, dans l'ordre naturel (priorité puis échéance). */
@@ -71,10 +71,24 @@ public class TacheService {
     }
 
     /** Peut lever TransitionInvalideException (règle du jour 1). */
+    @Transactional
     public Tache changerStatut(Long id, Statut nouveau) {
         Tache t = trouver(id);
+        Statut ancien = t.getStatut();
         t.changerStatut(nouveau);
-        return taches.save(t);      // sans ce save, le changement n'arrive jamais en base
+        if (ancien != nouveau) {
+            taches.save(t);
+            changementsStatut.save(
+                    new ChangementStatut(t, ancien, nouveau)
+            );
+        }
+        return t;
+    }
+
+    public List<ChangementStatut> historique(Long tacheId) {
+        trouver(tacheId);
+        return changementsStatut
+                .findByTacheIdOrderByDateAscIdAsc(tacheId);
     }
 
     public Tache assigner(Long id, Long utilisateurId) {
