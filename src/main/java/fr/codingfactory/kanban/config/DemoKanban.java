@@ -11,6 +11,7 @@ import fr.codingfactory.kanban.service.Statistiques;
 import fr.codingfactory.kanban.service.TacheService;
 import fr.codingfactory.kanban.service.UtilisateurService;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
  * C'est le "main" de notre application console.
  */
 @Component
+@Order(1)
 public class DemoKanban implements CommandLineRunner {
 
     private final TacheService tacheService;
