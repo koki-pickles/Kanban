@@ -1,6 +1,7 @@
 package fr.codingfactory.kanban.config;
 
 import fr.codingfactory.kanban.exception.KanbanException;
+import fr.codingfactory.kanban.exception.LimiteWipException;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Projet;
 import fr.codingfactory.kanban.model.Statut;
@@ -12,6 +13,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -65,6 +67,7 @@ public class DemoKanban implements CommandLineRunner {
         demoRecherche();
         demoUtilisateurs();
         demoProjetsEtCommentaires();
+        demoLimiteWip();
 
         System.out.println("\n--- Statistiques ---");
         Statistiques stats = tacheService.statistiques();
@@ -172,7 +175,7 @@ public class DemoKanban implements CommandLineRunner {
         tacheService.changerStatut(id, Statut.EN_REVUE);
         tacheService.changerStatut(id, Statut.TERMINEE);
 
-// Vérifier qu'un statut inchangé ne crée pas de doublon
+        // Vérifier qu'un statut inchangé ne crée pas de doublon
         tacheService.changerStatut(id, Statut.TERMINEE);
 
         tacheService.historique(id)
@@ -279,4 +282,150 @@ public class DemoKanban implements CommandLineRunner {
         tacheService.supprimer(retard.getId());
 
     }
+
+    private void demoLimiteWip() {
+
+    System.out.println("\n=== US-10 : Limite WIP ===");
+
+    Utilisateur alice = utilisateurService.lister()
+            .stream()
+            .filter(u -> u.getEmail().equalsIgnoreCase(
+                    "alice@kanban.fr"))
+            .findFirst()
+            .orElseThrow();
+
+    Long aliceId = alice.getId();
+
+    List<Long> tachesDeTest = new ArrayList<>();
+    List<Long> tachesEnCours = new ArrayList<>();
+
+    try {
+
+        // 1. Remplir la capacité disponible d'Alice
+
+        long nombreActuel =
+                tacheService.compterEnCoursPour(aliceId);
+
+        int limite = tacheService.getLimiteWip();
+
+        System.out.println("Limite WIP : " + limite);
+
+        for (long i = nombreActuel; i < limite; i++) {
+
+            Tache t = tacheService.creer(
+                    "Tâche temporaire US-10",
+                    null,
+                    Priorite.MOYENNE,
+                    null
+            );
+
+            tachesDeTest.add(t.getId());
+
+            tacheService.assigner(t.getId(), aliceId);
+
+            tacheService.changerStatut(
+                    t.getId(), Statut.EN_COURS);
+
+            tachesEnCours.add(t.getId());
+        }
+
+        System.out.println("Tâches en cours d'Alice : "
+                + tacheService.compterEnCoursPour(aliceId));
+
+        // 2. Créer une tâche supplémentaire
+
+        Tache supplementaire = tacheService.creer(
+                "Tâche supplémentaire US-10",
+                null,
+                Priorite.HAUTE,
+                null
+        );
+
+        tachesDeTest.add(supplementaire.getId());
+
+        tacheService.assigner(
+                supplementaire.getId(), aliceId);
+
+        // 3. Tester le refus du changement de statut
+
+        try {
+
+            tacheService.changerStatut(
+                    supplementaire.getId(), Statut.EN_COURS);
+
+            System.out.println("ECHEC : limite non respectée");
+            return;
+
+        } catch (LimiteWipException e) {
+
+            System.out.println(
+                    "Changement refusé : " + e.getMessage());
+        }
+
+        // 4. Tester le refus d'une assignation
+
+        Tache nonAssignee = tacheService.creer(
+                "Tâche non assignée US-10",
+                null,
+                Priorite.MOYENNE,
+                null
+        );
+
+        tachesDeTest.add(nonAssignee.getId());
+
+        tacheService.changerStatut(
+                nonAssignee.getId(), Statut.EN_COURS);
+
+        try {
+
+            tacheService.assigner(
+                    nonAssignee.getId(), aliceId);
+
+            System.out.println(
+                    "ECHEC : assignation acceptée");
+            return;
+
+        } catch (LimiteWipException e) {
+
+            System.out.println(
+                    "Assignation refusée : " + e.getMessage());
+        }
+
+        // 5. Libérer une place et réessayer
+
+        if (!tachesEnCours.isEmpty()) {
+
+            tacheService.changerStatut(
+                    tachesEnCours.get(0),
+                    Statut.EN_REVUE);
+
+            System.out.println(
+                    "Une place vient de se libérer.");
+
+            tacheService.changerStatut(
+                    supplementaire.getId(), Statut.EN_COURS);
+
+            System.out.println(
+                    "Changement accepté : "
+                    + tacheService.trouver(
+                            supplementaire.getId()));
+
+            System.out.println("Tâches en cours d'Alice : "
+                    + tacheService.compterEnCoursPour(aliceId));
+
+        } else {
+
+            System.out.println(
+                    "Alice était déjà à sa limite : "
+                    + "test de libération ignoré.");
+        }
+
+    } finally {
+
+        // Nettoyer les tâches temporaires de la démo
+        for (Long id : tachesDeTest) {
+            tacheService.supprimer(id);
+        }
+    }
+}
 }
