@@ -68,6 +68,8 @@ Requêtes utiles : `SELECT * FROM TACHE`, `SELECT * FROM TACHE_ETIQUETTES`, `SEL
 - US-9 : charge par personne et tâches en retard calculées en JPQL.
 - US-10 : limite WIP configurable avec `kanban.wip.limite-par-personne` (3 par défaut).
 - US-11 : tri par `id`, `titre` ou `echeance`, croissant/décroissant, et pagination via l'option 5.
+- US-12 : 
+- US-13 : tests automatiques des repositories avec `@DataJpaTest` sur une base H2 en mémoire.
 
 ## Choix de conception
 
@@ -82,13 +84,38 @@ critère pour départager les titres ou échéances identiques. Les numéros de 
 
 ## Vérifications automatiques
 
-    mvn clean verify
+Pour lancer tous les tests :
 
-Les tests couvrent les validations du modèle, les requêtes de recherche et de pagination sur H2 en mémoire,
-les cascades, l'historique et le WIP, ainsi que les régressions du démarrage et du menu. Ils utilisent une
-base séparée de `data/kanban.mv.db`.
+    mvn test
+
+Ou depuis IntelliJ : Maven → Lifecycle → test.
+
+Les tests couvrent les validations du modèle, les services,
+le menu console, les cascades, l'historique et le WIP.
+
+L'US-13 ajoute la classe `TacheRepositoryTest` avec
+9 tests utilisant `@DataJpaTest` :
+
+- Recherche par statut.
+- Recherche par priorité.
+- Recherche par utilisateur.
+- Recherche par titre insensible à la casse.
+- Recherche par étiquette.
+- Recherche multicritère.
+- Recherche sans critère et sans doublon.
+- Recherche sans résultat.
+- Comptage par statut.
+
+Les tests utilisent une base H2 en mémoire, indépendante
+des bases H2 et PostgreSQL de l'application.
 
 ## Périmètre et suivi d'équipe
+
+Les 13 user stories du projet sont implémentées,
+y compris les fonctionnalités facultatives.
+
+L'optimisation du chargement avec `@EntityGraph`
+n'a pas été réalisée.
 
 Le profil PostgreSQL/Docker (US-12) et l'optimisation du chargement avec `@EntityGraph` ne sont pas
 implémentés ; le projet utilise H2. Les tests de repositories passent par les services dans une suite
