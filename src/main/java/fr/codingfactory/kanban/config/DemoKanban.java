@@ -6,15 +6,15 @@ import fr.codingfactory.kanban.model.Projet;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
 import fr.codingfactory.kanban.model.Utilisateur;
-import fr.codingfactory.kanban.service.ProjetService;
-import fr.codingfactory.kanban.service.Statistiques;
-import fr.codingfactory.kanban.service.TacheService;
-import fr.codingfactory.kanban.service.UtilisateurService;
+import fr.codingfactory.kanban.service.*;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Scénario de démonstration, exécuté une fois après le démarrage.
@@ -245,5 +245,37 @@ public class DemoKanban implements CommandLineRunner {
         projetService.supprimer(temporaire.getId());     // projet -> tâches -> commentaires
         System.out.println("Après suppression du projet : " + tacheService.compter() + " tâches, "
                 + tacheService.compterCommentaires() + " commentaires");
+    }
+
+    // us 9 - stats coming from Query
+    private void demoStatistiquesJpql(Statistiques stats){
+        System.out.println("\n--- Statistiques calculées par JPQL ---");
+
+        Tache retard = tacheService.creer(
+                "Tâche en retard US-9",
+                null,
+                Priorite.MOYENNE,
+                LocalDate.now().minusDays(2));
+        Statistiques streams = tacheService.statistiques();
+
+        System.out.println("Charge par personne :");
+        List<ChargeUtilisateur> charges = tacheService.chargeParUtilisateur();
+        charges.forEach(c -> System.out.println("   " + c.nom() + " : " + c.nombreDeTaches()));
+
+        System.out.println("En retard :");
+        List<Tache> enRetard = tacheService.enRetard();
+        enRetard.forEach(t -> System.out.println("   " + t + " échéance " + t.getEcheance()));
+
+        Map<String, Long> chargeJpql = charges.stream()
+                .collect(Collectors.toMap(ChargeUtilisateur::nom, ChargeUtilisateur::nombreDeTaches));
+        Map<String, Long> chargeStreams = streams.chargeParUtilisateur().entrySet().stream()
+                .collect(Collectors.toMap(e -> e.getKey().getNom(), Map.Entry::getValue));
+        System.out.println("Charge identique aux streams    : " + chargeJpql.equals(chargeStreams));
+        System.out.println("Retards identiques aux streams  : "
+                + enRetard.stream().map(Tache::getId).toList()
+                .equals(streams.enRetard().stream().map(Tache::getId).toList()));
+
+        tacheService.supprimer(retard.getId());
+
     }
 }

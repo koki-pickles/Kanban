@@ -165,4 +165,12 @@ public class TacheService {
     public Statistiques statistiques() {
         return new Statistiques(taches.findAll());
     }
+
+    /** US-9 : charge par personne, calculée par la base. */
+    public List<ChargeUtilisateur> chargeParUtilisateur() { return
+            taches.chargeParUtilisateur(); }
+
+    /** US-9 : tâches en retard, calculées par la base. */
+    public List<Tache> enRetard() {
+        return taches.enRetard(LocalDate.now()); }
 }

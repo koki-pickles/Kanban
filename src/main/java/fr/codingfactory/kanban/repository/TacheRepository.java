@@ -3,10 +3,12 @@ package fr.codingfactory.kanban.repository;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
+import fr.codingfactory.kanban.service.ChargeUtilisateur;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -49,4 +51,35 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
                            @Param("assigneId") Long assigneId,
                            @Param("mot") String mot,
                            @Param("etiquette") String etiquette);
+
+
+    //===== US-9 : stats calculated by DB
+
+    @Query("""                                                                       
+           select new fr.codingfactory.kanban.service.ChargeUtilisateur(a.nom,      
+   count(t))                                                                        
+           from Tache t join t.assigne a                                            
+           where t.statut <> fr.codingfactory.kanban.model.Statut.TERMINEE          
+           group by a.id, a.nom                                                     
+           order by a.nom                                                           
+           """)
+    List<ChargeUtilisateur> chargeParUtilisateur();
+
+
+    @Query("""                                                                         
+           select t from Tache t                                                      
+           where t.echeance < :aujourdhui and t.statut <>                             
+   fr.codingfactory.kanban.model.Statut.TERMINEE                                      
+           order by t.echeance                                                        
+           """)
+    List<Tache> enRetard(@Param("aujourdhui") LocalDate aujourdhui);
+
+
+
+
+
+
+
+
+
 }
