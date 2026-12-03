@@ -59,6 +59,7 @@ public class DemoKanban implements CommandLineRunner {
             System.out.println("Refusé : " + e.getMessage());
         }
 
+        demoGestionTaches();
         demoRecherche();
         demoUtilisateurs();
         demoProjetsEtCommentaires();
@@ -107,6 +108,72 @@ public class DemoKanban implements CommandLineRunner {
                     tacheService.changerStatut(t.getId(), Statut.EN_COURS);
                     System.out.println("#" + t.getId() + " passe EN_COURS : relancez pour vérifier qu'il le reste");
                 });
+    }
+
+    private void demoGestionTaches() {
+
+        System.out.println("\n=== US-2 : Gestion des tâches ===");
+
+        // 1. Créer une tâche
+        Tache t = tacheService.creer(
+                "Tâche de test US-2",
+                "Description initiale",
+                Priorite.MOYENNE,
+                LocalDate.now().plusDays(3)
+        );
+
+        Long id = t.getId();
+        System.out.println("Création : " + tacheService.trouver(id));
+
+        // 2. Modifier la tâche
+        tacheService.modifier(
+                id,
+                "Tâche modifiée",
+                "Nouvelle description",
+                Priorite.HAUTE,
+                LocalDate.now().plusDays(5)
+        );
+
+        System.out.println("Modification : " + tacheService.trouver(id));
+
+        // 3. Tester une transition interdite
+        try {
+            tacheService.changerStatut(id, Statut.TERMINEE);
+            System.out.println("ECHEC : transition acceptée");
+        } catch (KanbanException e) {
+            System.out.println("Refus attendu : " + e.getMessage());
+        }
+
+        // 4. Faire avancer la tâche
+        tacheService.changerStatut(id, Statut.EN_COURS);
+        System.out.println("Nouveau statut : "
+                + tacheService.trouver(id).getStatut());
+
+        // 5. Assigner la tâche
+        Utilisateur utilisateur = utilisateurService.lister().get(0);
+        tacheService.assigner(id, utilisateur.getId());
+
+        System.out.println("Assignée à : "
+                + tacheService.trouver(id).getAssigne().getNom());
+
+        // 6. Tester un utilisateur inconnu
+        try {
+            tacheService.assigner(id, Long.MAX_VALUE);
+            System.out.println("ECHEC : utilisateur accepté");
+        } catch (KanbanException e) {
+            System.out.println("Refus attendu : " + e.getMessage());
+        }
+
+        // 7. Supprimer la tâche
+        tacheService.supprimer(id);
+
+        // 8. Vérifier la suppression
+        try {
+            tacheService.trouver(id);
+            System.out.println("ECHEC : tâche encore présente");
+        } catch (KanbanException e) {
+            System.out.println("Suppression vérifiée : " + e.getMessage());
+        }
     }
 
     /** Partie 4 : US-4, la recherche. */
