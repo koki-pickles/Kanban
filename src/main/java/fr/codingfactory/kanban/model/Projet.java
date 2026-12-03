@@ -1,53 +1,48 @@
 package fr.codingfactory.kanban.model;
 
-import fr.codingfactory.kanban.exception.TacheIntrouvableException;
-import fr.codingfactory.kanban.repository.Identifiable;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
-public class Projet implements Identifiable<Long> {
+/**
+ * Bonus US-5 : un projet regroupe des tâches.
+ * La clé étrangère est dans TACHE (projet_id) : Tache.projet est le côté propriétaire,
+ * cette liste n'est que le côté inverse (mappedBy). Elle sert à la cascade de suppression.
+ */
+@Entity
+public class Projet {
 
-    private final Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
     private String nom;
-    private final List<Tache> taches = new ArrayList<>();
 
-    public Projet(Long id, String nom) {
-        if (id == null) {
-            throw new IllegalArgumentException("L'identifiant est obligatoire");
-        }
+    /**
+     * Chargée tardivement (LAZY, valeur par défaut d'un @OneToMany) : pas de getter.
+     * Pour lire les tâches d'un projet, passer par TacheRepository.findByProjetId.
+     */
+    @OneToMany(mappedBy = "projet", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Tache> taches = new ArrayList<>();
+
+    protected Projet() {
+    }
+
+    public Projet(String nom) {
         if (nom == null || nom.isBlank()) {
             throw new IllegalArgumentException("Le nom est obligatoire");
         }
-        this.id = id;
         this.nom = nom;
     }
 
-    /** @return false si la tâche était déjà dans le projet */
-    public boolean ajouterTache(Tache tache) {
-        if (tache == null) {
-            throw new IllegalArgumentException("Tâche nulle");
-        }
-        if (taches.contains(tache)) {      // contains s'appuie sur equals (id)
-            return false;
-        }
-        return taches.add(tache);
-    }
-
-    public void retirerTache(Long idTache) {
-        boolean retiree = taches.removeIf(t -> t.getId().equals(idTache));
-        if (!retiree) {
-            throw new TacheIntrouvableException(idTache);
-        }
-    }
-
-    /** Vue non modifiable : on ne peut ajouter une tâche que par ajouterTache. */
-    public List<Tache> getTaches() {
-        return Collections.unmodifiableList(taches);
-    }
-
-    @Override
     public Long getId() { return id; }
     public String getNom() { return nom; }
     public void setNom(String nom) { this.nom = nom; }
@@ -56,16 +51,17 @@ public class Projet implements Identifiable<Long> {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Projet autre)) return false;
-        return id.equals(autre.id);
+        return id != null && id.equals(autre.getId());
     }
 
     @Override
     public int hashCode() {
-        return id.hashCode();
+        return Projet.class.hashCode();
     }
 
+    /** Ne lit pas la liste des tâches : elle n'est pas chargée (LazyInitializationException). */
     @Override
     public String toString() {
-        return "Projet #" + id + " " + nom + " (" + taches.size() + " tâches)";
+        return "Projet #" + id + " " + nom;
     }
 }

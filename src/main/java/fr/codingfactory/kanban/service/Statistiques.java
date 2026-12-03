@@ -112,7 +112,7 @@ public class Statistiques {
         Map<String, String> titresParNom = taches.stream()
                 .filter(t -> t.getAssigne() != null)
                 .collect(Collectors.groupingBy(
-                        t -> t.getAssigne().nom(),
+                        t -> t.getAssigne().getNom(),
                         TreeMap::new,
                         Collectors.mapping(Tache::getTitre, Collectors.joining(", "))));
         return titresParNom.entrySet().stream()

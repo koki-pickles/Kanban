@@ -3,23 +3,21 @@ package fr.codingfactory.kanban.service;
 import fr.codingfactory.kanban.exception.EmailDejaUtiliseException;
 import fr.codingfactory.kanban.exception.UtilisateurIntrouvableException;
 import fr.codingfactory.kanban.model.Utilisateur;
-import fr.codingfactory.kanban.repository.Repository;
+import fr.codingfactory.kanban.repository.UtilisateurRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Logique métier des utilisateurs.
- * Le stockage est délégué au repository (en mémoire pour l'instant).
+ * Le stockage est délégué au repository JPA : les données sont en base H2.
  */
 @Service
 public class UtilisateurService {
 
-    private final Repository<Utilisateur, Long> utilisateurs;
-    private final AtomicLong sequence = new AtomicLong();     // générateur d'id (1, 2, 3...)
+    private final UtilisateurRepository utilisateurs;
 
-    public UtilisateurService(Repository<Utilisateur, Long> utilisateurs) {
+    public UtilisateurService(UtilisateurRepository utilisateurs) {
         this.utilisateurs = utilisateurs;
     }
 
@@ -28,17 +26,18 @@ public class UtilisateurService {
     }
 
     public Utilisateur creer(String nom, String email) {
-        boolean pris = !utilisateurs.findAll(u -> u.email().equalsIgnoreCase(email)).isEmpty();
-        if (pris) {
+        if (utilisateurs.existsByEmailIgnoreCase(email)) {     // une requête, pas un parcours
             throw new EmailDejaUtiliseException(email);
         }
-        Utilisateur u = new Utilisateur(sequence.incrementAndGet(), nom, email);
-        utilisateurs.save(u);
-        return u;
+        return utilisateurs.save(new Utilisateur(nom, email));   // save renvoie l'entité avec son id
     }
 
     public Utilisateur trouver(Long id) {
         return utilisateurs.findById(id).orElseThrow(() -> new UtilisateurIntrouvableException(id));
+    }
+
+    public boolean existe(Long id) {
+        return utilisateurs.existsById(id);
     }
 
     public long compter() {
