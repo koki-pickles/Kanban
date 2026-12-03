@@ -71,6 +71,7 @@ public class DemoKanban implements CommandLineRunner {
         System.out.println("Par statut      : " + stats.nombreParStatutComplet());
         System.out.println("Avancement      : " + Math.round(stats.tauxAvancement()) + " %");
         System.out.println(stats.resumeParUtilisateur());
+        demoStatistiquesJpql();
         System.out.println();
     }
 
@@ -248,7 +249,7 @@ public class DemoKanban implements CommandLineRunner {
     }
 
     // us 9 - stats coming from Query
-    private void demoStatistiquesJpql(Statistiques stats){
+    private void demoStatistiquesJpql(){
         System.out.println("\n--- Statistiques calculées par JPQL ---");
 
         Tache retard = tacheService.creer(
