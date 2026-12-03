@@ -31,6 +31,10 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
     /** select count(t) ... where t.statut = ? */
     long countByStatut(Statut statut);
 
+    /** US-10 : nombre de tâches d'un utilisateur pour un statut. */
+    long countByAssigneIdAndStatut(
+        Long utilisateurId, Statut statut);
+
     /** Bonus US-5 : where t.projet.id = ? */
     List<Tache> findByProjetId(Long projetId);
 

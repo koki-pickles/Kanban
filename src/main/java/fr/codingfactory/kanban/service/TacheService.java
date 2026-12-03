@@ -1,5 +1,6 @@
 package fr.codingfactory.kanban.service;
 
+import fr.codingfactory.kanban.exception.LimiteWipException;
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.exception.UtilisateurIntrouvableException;
 import fr.codingfactory.kanban.model.*;
@@ -7,10 +8,12 @@ import fr.codingfactory.kanban.repository.ChangementStatutRepository;
 import fr.codingfactory.kanban.repository.CommentaireRepository;
 import fr.codingfactory.kanban.repository.TacheRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Logique métier des tâches : c'est la seule classe qui manipule TacheRepository.
@@ -23,13 +26,16 @@ public class TacheService {
     private final CommentaireRepository commentaires;
     private final UtilisateurService utilisateurs;
     private final ChangementStatutRepository changementsStatut;
+    private final int limiteWip;
 
     public TacheService(TacheRepository taches, CommentaireRepository commentaires,
-                        UtilisateurService utilisateurs, ChangementStatutRepository changementsStatut) {
+                        UtilisateurService utilisateurs, ChangementStatutRepository changementsStatut,
+                        @Value("${kanban.wip.limite-par-personne}") int limiteWip) {
         this.taches = taches;
         this.commentaires = commentaires;
         this.utilisateurs = utilisateurs;
         this.changementsStatut = changementsStatut;
+        this.limiteWip = limiteWip;
     }
 
     /** Toutes les tâches, dans l'ordre naturel (priorité puis échéance). */
@@ -75,7 +81,15 @@ public class TacheService {
     public Tache changerStatut(Long id, Statut nouveau) {
         Tache t = trouver(id);
         Statut ancien = t.getStatut();
+
+        // US-10 : vérifier la capacité avant le passage en cours.
+        if (ancien != Statut.EN_COURS && nouveau == Statut.EN_COURS && t.getAssigne() != null) {
+            verifierLimiteWip(t.getAssigne());
+        }
+
         t.changerStatut(nouveau);
+
+        // US-8 : conserver l'historique.
         if (ancien != nouveau) {
             taches.save(t);
             changementsStatut.save(
@@ -91,9 +105,18 @@ public class TacheService {
                 .findByTacheIdOrderByDateAscIdAsc(tacheId);
     }
 
+    @Transactional
     public Tache assigner(Long id, Long utilisateurId) {
         Tache t = trouver(id);
         Utilisateur u = utilisateurs.trouver(utilisateurId);
+        boolean memeUtilisateur = t.getAssigne() != null
+                && Objects.equals(t.getAssigne().getId(), u.getId());
+
+        // US-10 : vérifier la capacité avant de modifier l'assignation.
+        if (t.getStatut() == Statut.EN_COURS && !memeUtilisateur) {
+            verifierLimiteWip(u);
+        }
+
         t.assigner(u);
         return taches.save(t);
     }
@@ -173,4 +196,21 @@ public class TacheService {
     /** US-9 : tâches en retard, calculées par la base. */
     public List<Tache> enRetard() {
         return taches.enRetard(LocalDate.now()); }
+
+    // ---------- US-10 : limite de tâches en cours par personne ----------
+
+    public int getLimiteWip() {
+        return limiteWip;
+    }
+
+    public long compterEnCoursPour(Long utilisateurId) {
+        return taches.countByAssigneIdAndStatut(utilisateurId, Statut.EN_COURS);
+    }
+
+    private void verifierLimiteWip(Utilisateur utilisateur) {
+        long nombre = compterEnCoursPour(utilisateur.getId());
+        if (nombre >= limiteWip) {
+            throw new LimiteWipException(utilisateur.getNom(), limiteWip);
+        }
+    }
 }
