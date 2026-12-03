@@ -1,0 +1,155 @@
+package fr.codingfactory.kanban.config;
+
+import fr.codingfactory.kanban.exception.KanbanException;
+import fr.codingfactory.kanban.model.Priorite;
+import fr.codingfactory.kanban.model.Projet;
+import fr.codingfactory.kanban.model.Statut;
+import fr.codingfactory.kanban.model.Tache;
+import fr.codingfactory.kanban.model.Utilisateur;
+import fr.codingfactory.kanban.service.ProjetService;
+import fr.codingfactory.kanban.service.Statistiques;
+import fr.codingfactory.kanban.service.TacheService;
+import fr.codingfactory.kanban.service.UtilisateurService;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+
+/**
+ * Scénario de démonstration, exécuté une fois après le démarrage.
+ * C'est le "main" de notre application console.
+ */
+@Component
+public class DemoKanban implements CommandLineRunner {
+
+    private final TacheService tacheService;
+    private final UtilisateurService utilisateurService;
+    private final ProjetService projetService;
+
+    public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService,
+                      ProjetService projetService) {
+        this.tacheService = tacheService;
+        this.utilisateurService = utilisateurService;
+        this.projetService = projetService;
+    }
+
+    @Override
+    public void run(String... args) {
+        System.out.println();
+        System.out.println("=== Au démarrage : " + tacheService.compter() + " tâche(s) enregistrée(s) ===");
+
+        // Les données survivent aux redémarrages : on ne crée la démo que sur une base vide
+        if (utilisateurService.compter() == 0) {
+            creerDonneesDeDemo();
+        } else {
+            testDePersistance();
+        }
+
+        System.out.println("\n--- Toutes les tâches ---");
+        tacheService.lister().forEach(System.out::println);
+
+        System.out.println("\n--- Tâches EN_COURS ---");
+        tacheService.parStatut(Statut.EN_COURS).forEach(System.out::println);
+
+        System.out.println("\n--- Une transition interdite ---");
+        Tache derniere = tacheService.lister().get(tacheService.lister().size() - 1);
+        try {
+            tacheService.changerStatut(derniere.getId(), Statut.TERMINEE);
+        } catch (KanbanException e) {
+            System.out.println("Refusé : " + e.getMessage());
+        }
+
+        demoRecherche();
+        demoProjetsEtCommentaires();
+
+        System.out.println("\n--- Statistiques ---");
+        Statistiques stats = tacheService.statistiques();
+        System.out.println("Par statut      : " + stats.nombreParStatutComplet());
+        System.out.println("Avancement      : " + Math.round(stats.tauxAvancement()) + " %");
+        System.out.println(stats.resumeParUtilisateur());
+        System.out.println();
+    }
+
+    private void creerDonneesDeDemo() {
+        System.out.println("Base vide : création des données de démonstration");
+        Utilisateur alice = utilisateurService.creer("Alice", "alice@kanban.fr");
+        Utilisateur bob = utilisateurService.creer("Bob", "bob@kanban.fr");
+
+        LocalDate j = LocalDate.now();
+        Tache t1 = tacheService.creer("Maquetter l'écran d'accueil", "Figma",
+                Priorite.HAUTE, j.plusDays(2), "ux");
+        Tache t2 = tacheService.creer("Créer la base de données", null,
+                Priorite.CRITIQUE, j.plusDays(1), "back", "jpa");
+        tacheService.creer("Écrire le README", null, Priorite.BASSE, null, "doc");
+
+        tacheService.assigner(t1.getId(), alice.getId());
+        tacheService.assigner(t2.getId(), bob.getId());
+        tacheService.changerStatut(t2.getId(), Statut.EN_COURS);
+
+        // Bonus US-5 et US-6
+        Projet site = projetService.creer("Site vitrine");
+        projetService.ajouterTache(site.getId(), t1.getId());
+        projetService.ajouterTache(site.getId(), t2.getId());
+        tacheService.commenter(t2.getId(), bob.getId(), "Schéma validé, je crée les tables.");
+        tacheService.commenter(t2.getId(), alice.getId(), "Pense à l'index sur l'email.");
+    }
+
+    /**
+     * Partie 5 : au 2e lancement, la maquette passe EN_COURS.
+     * Au 3e lancement, elle doit toujours être EN_COURS : le changement a été sauvegardé.
+     */
+    private void testDePersistance() {
+        System.out.println("\n--- Test de persistance ---");
+        tacheService.parMotDuTitre("maquetter").stream()
+                .filter(t -> t.getStatut() == Statut.A_FAIRE)
+                .forEach(t -> {
+                    tacheService.changerStatut(t.getId(), Statut.EN_COURS);
+                    System.out.println("#" + t.getId() + " passe EN_COURS : relancez pour vérifier qu'il le reste");
+                });
+    }
+
+    /** Partie 4 : US-4, la recherche. */
+    private void demoRecherche() {
+        System.out.println("\n--- Recherche : priorité CRITIQUE et mot « base » ---");
+        tacheService.rechercher(null, Priorite.CRITIQUE, null, "base", null)
+                .forEach(System.out::println);
+
+        System.out.println("\n--- Recherche : étiquette « ux » ---");
+        tacheService.rechercher(null, null, null, "", "UX")
+                .forEach(System.out::println);
+
+        System.out.println("\n--- Recherche sans aucun critère (toutes les tâches) ---");
+        tacheService.rechercher(null, null, null, null, null)
+                .forEach(System.out::println);
+
+        System.out.println("\n--- Tâches d'Alice (utilisateur 1) ---");
+        tacheService.assigneesA(1L).forEach(System.out::println);
+
+        System.out.println("\nTâches EN_COURS (countByStatut) : "
+                + tacheService.compterParStatut(Statut.EN_COURS));
+    }
+
+    /** Bonus : projets (US-5) et commentaires (US-6). */
+    private void demoProjetsEtCommentaires() {
+        System.out.println("\n--- Bonus : projets ---");
+        projetService.lister().forEach(p -> {
+            System.out.println(p);
+            projetService.taches(p.getId()).forEach(t -> System.out.println("   " + t));
+        });
+
+        System.out.println("\n--- Bonus : commentaires de « Créer la base de données » ---");
+        tacheService.parMotDuTitre("base de données").forEach(t ->
+                tacheService.commentaires(t.getId()).forEach(c -> System.out.println("   " + c)));
+
+        System.out.println("\n--- Bonus : suppression en cascade ---");
+        Projet temporaire = projetService.creer("Projet temporaire");
+        Tache jetable = tacheService.creer("Tâche jetable", null, Priorite.BASSE, null);
+        projetService.ajouterTache(temporaire.getId(), jetable.getId());
+        tacheService.commenter(jetable.getId(), 1L, "Ce commentaire va disparaître");
+        System.out.println("Avant : " + tacheService.compter() + " tâches, "
+                + tacheService.compterCommentaires() + " commentaires");
+        projetService.supprimer(temporaire.getId());     // projet -> tâches -> commentaires
+        System.out.println("Après suppression du projet : " + tacheService.compter() + " tâches, "
+                + tacheService.compterCommentaires() + " commentaires");
+    }
+}
