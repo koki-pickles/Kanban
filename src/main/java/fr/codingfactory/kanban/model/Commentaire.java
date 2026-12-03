@@ -39,6 +39,9 @@ public class Commentaire {
         if (texte == null || texte.isBlank()) {
             throw new IllegalArgumentException("Le commentaire est vide");
         }
+        if (texte.length() > 1000) {
+            throw new IllegalArgumentException("Le commentaire ne doit pas dépasser 1000 caractères");
+        }
         if (tache == null || auteur == null) {
             throw new IllegalArgumentException("Tâche et auteur obligatoires");
         }

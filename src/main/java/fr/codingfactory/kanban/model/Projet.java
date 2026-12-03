@@ -37,15 +37,21 @@ public class Projet {
     }
 
     public Projet(String nom) {
-        if (nom == null || nom.isBlank()) {
-            throw new IllegalArgumentException("Le nom est obligatoire");
-        }
-        this.nom = nom;
+        setNom(nom);
     }
 
     public Long getId() { return id; }
     public String getNom() { return nom; }
-    public void setNom(String nom) { this.nom = nom; }
+
+    public void setNom(String nom) {
+        if (nom == null || nom.isBlank()) {
+            throw new IllegalArgumentException("Le nom est obligatoire");
+        }
+        if (nom.length() > 255) {
+            throw new IllegalArgumentException("Le nom ne doit pas dépasser 255 caractères");
+        }
+        this.nom = nom;
+    }
 
     @Override
     public boolean equals(Object o) {

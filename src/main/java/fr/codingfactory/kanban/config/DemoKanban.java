@@ -7,9 +7,14 @@ import fr.codingfactory.kanban.model.Projet;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
 import fr.codingfactory.kanban.model.Utilisateur;
-import fr.codingfactory.kanban.service.*;
+import fr.codingfactory.kanban.service.ChargeUtilisateur;
+import fr.codingfactory.kanban.service.ProjetService;
+import fr.codingfactory.kanban.service.Statistiques;
+import fr.codingfactory.kanban.service.TacheService;
+import fr.codingfactory.kanban.service.UtilisateurService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -19,8 +24,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Scénario de démonstration, exécuté une fois après le démarrage.
- * C'est le "main" de notre application console.
+ * Initialise et démontre les fonctionnalités sur une base vide.
+ * Aux démarrages suivants, affiche les données sans les modifier.
  */
 @Component
 @Order(1)
@@ -42,11 +47,17 @@ public class DemoKanban implements CommandLineRunner {
         System.out.println();
         System.out.println("=== Au démarrage : " + tacheService.compter() + " tâche(s) enregistrée(s) ===");
 
-        // Les données survivent aux redémarrages : on ne crée la démo que sur une base vide
-        if (utilisateurService.compter() == 0) {
+        boolean baseVide = utilisateurService.compter() == 0
+                && tacheService.compter() == 0
+                && projetService.compter() == 0;
+        if (baseVide) {
             creerDonneesDeDemo();
+            demoGestionTaches();
+            demoUtilisateurs();
+            demoProjetsEtCommentaires();
+            demoLimiteWip();
         } else {
-            testDePersistance();
+            System.out.println("Données existantes conservées : aucune modification automatique.");
         }
 
         System.out.println("\n--- Toutes les tâches ---");
@@ -55,26 +66,15 @@ public class DemoKanban implements CommandLineRunner {
         System.out.println("\n--- Tâches EN_COURS ---");
         tacheService.parStatut(Statut.EN_COURS).forEach(System.out::println);
 
-        System.out.println("\n--- Une transition interdite ---");
-        Tache derniere = tacheService.lister().get(tacheService.lister().size() - 1);
-        try {
-            tacheService.changerStatut(derniere.getId(), Statut.TERMINEE);
-        } catch (KanbanException e) {
-            System.out.println("Refusé : " + e.getMessage());
-        }
-
-        demoGestionTaches();
         demoRecherche();
-        demoUtilisateurs();
-        demoProjetsEtCommentaires();
-        demoLimiteWip();
+        demoTriPagination();
 
         System.out.println("\n--- Statistiques ---");
         Statistiques stats = tacheService.statistiques();
         System.out.println("Par statut      : " + stats.nombreParStatutComplet());
         System.out.println("Avancement      : " + Math.round(stats.tauxAvancement()) + " %");
         System.out.println(stats.resumeParUtilisateur());
-        demoStatistiquesJpql();
+        demoStatistiquesJpql(baseVide);
         System.out.println();
     }
 
@@ -100,20 +100,6 @@ public class DemoKanban implements CommandLineRunner {
         projetService.ajouterTache(site.getId(), t2.getId());
         tacheService.commenter(t2.getId(), bob.getId(), "Schéma validé, je crée les tables.");
         tacheService.commenter(t2.getId(), alice.getId(), "Pense à l'index sur l'email.");
-    }
-
-    /**
-     * Partie 5 : au 2e lancement, la maquette passe EN_COURS.
-     * Au 3e lancement, elle doit toujours être EN_COURS : le changement a été sauvegardé.
-     */
-    private void testDePersistance() {
-        System.out.println("\n--- Test de persistance ---");
-        tacheService.parMotDuTitre("maquetter").stream()
-                .filter(t -> t.getStatut() == Statut.A_FAIRE)
-                .forEach(t -> {
-                    tacheService.changerStatut(t.getId(), Statut.EN_COURS);
-                    System.out.println("#" + t.getId() + " passe EN_COURS : relancez pour vérifier qu'il le reste");
-                });
     }
 
     private void demoGestionTaches() {
@@ -207,8 +193,11 @@ public class DemoKanban implements CommandLineRunner {
         tacheService.rechercher(null, null, null, null, null)
                 .forEach(System.out::println);
 
-        System.out.println("\n--- Tâches d'Alice (utilisateur 1) ---");
-        tacheService.assigneesA(1L).forEach(System.out::println);
+        utilisateurService.lister().stream().findFirst().ifPresent(utilisateur -> {
+            System.out.println("\n--- Tâches de " + utilisateur.getNom()
+                    + " (#" + utilisateur.getId() + ") ---");
+            tacheService.assigneesA(utilisateur.getId()).forEach(System.out::println);
+        });
 
         System.out.println("\nTâches EN_COURS (countByStatut) : "
                 + tacheService.compterParStatut(Statut.EN_COURS));
@@ -243,7 +232,8 @@ public class DemoKanban implements CommandLineRunner {
         Projet temporaire = projetService.creer("Projet temporaire");
         Tache jetable = tacheService.creer("Tâche jetable", null, Priorite.BASSE, null);
         projetService.ajouterTache(temporaire.getId(), jetable.getId());
-        tacheService.commenter(jetable.getId(), 1L, "Ce commentaire va disparaître");
+        Long auteurId = utilisateurService.lister().get(0).getId();
+        tacheService.commenter(jetable.getId(), auteurId, "Ce commentaire va disparaître");
         System.out.println("Avant : " + tacheService.compter() + " tâches, "
                 + tacheService.compterCommentaires() + " commentaires");
         projetService.supprimer(temporaire.getId());     // projet -> tâches -> commentaires
@@ -251,181 +241,201 @@ public class DemoKanban implements CommandLineRunner {
                 + tacheService.compterCommentaires() + " commentaires");
     }
 
-    // us 9 - stats coming from Query
-    private void demoStatistiquesJpql(){
+    /** US-9 : comparaison des requêtes JPQL avec les calculs en streams. */
+    private void demoStatistiquesJpql(boolean creerTacheDeTest) {
         System.out.println("\n--- Statistiques calculées par JPQL ---");
 
-        Tache retard = tacheService.creer(
+        Tache retard = creerTacheDeTest ? tacheService.creer(
                 "Tâche en retard US-9",
                 null,
                 Priorite.MOYENNE,
-                LocalDate.now().minusDays(2));
-        Statistiques streams = tacheService.statistiques();
+                LocalDate.now().minusDays(2)) : null;
+        try {
+            Statistiques streams = tacheService.statistiques();
+            System.out.println("Charge par personne :");
+            List<ChargeUtilisateur> charges = tacheService.chargeParUtilisateur();
+            charges.forEach(c -> System.out.println("   " + c.nom() + " (#"
+                    + c.utilisateurId() + ") : " + c.nombreDeTaches()));
 
-        System.out.println("Charge par personne :");
-        List<ChargeUtilisateur> charges = tacheService.chargeParUtilisateur();
-        charges.forEach(c -> System.out.println("   " + c.nom() + " : " + c.nombreDeTaches()));
+            System.out.println("En retard :");
+            List<Tache> enRetard = tacheService.enRetard();
+            enRetard.forEach(t -> System.out.println("   " + t + " échéance " + t.getEcheance()));
 
-        System.out.println("En retard :");
-        List<Tache> enRetard = tacheService.enRetard();
-        enRetard.forEach(t -> System.out.println("   " + t + " échéance " + t.getEcheance()));
-
-        Map<String, Long> chargeJpql = charges.stream()
-                .collect(Collectors.toMap(ChargeUtilisateur::nom, ChargeUtilisateur::nombreDeTaches));
-        Map<String, Long> chargeStreams = streams.chargeParUtilisateur().entrySet().stream()
-                .collect(Collectors.toMap(e -> e.getKey().getNom(), Map.Entry::getValue));
-        System.out.println("Charge identique aux streams    : " + chargeJpql.equals(chargeStreams));
-        System.out.println("Retards identiques aux streams  : "
-                + enRetard.stream().map(Tache::getId).toList()
-                .equals(streams.enRetard().stream().map(Tache::getId).toList()));
-
-        tacheService.supprimer(retard.getId());
-
+            Map<Long, Long> chargeJpql = charges.stream().collect(Collectors.toMap(
+                    ChargeUtilisateur::utilisateurId, ChargeUtilisateur::nombreDeTaches));
+            Map<Long, Long> chargeStreams = streams.chargeParUtilisateur().entrySet().stream()
+                    .collect(Collectors.toMap(e -> e.getKey().getId(), Map.Entry::getValue));
+            System.out.println("Charge identique aux streams    : " + chargeJpql.equals(chargeStreams));
+            System.out.println("Retards identiques aux streams  : "
+                    + enRetard.stream().map(Tache::getId).collect(Collectors.toSet())
+                    .equals(streams.enRetard().stream().map(Tache::getId).collect(Collectors.toSet())));
+        } finally {
+            if (retard != null) {
+                tacheService.supprimer(retard.getId());
+            }
+        }
     }
 
     private void demoLimiteWip() {
 
-    System.out.println("\n=== US-10 : Limite WIP ===");
+        System.out.println("\n=== US-10 : Limite WIP ===");
 
-    Utilisateur alice = utilisateurService.lister()
-            .stream()
-            .filter(u -> u.getEmail().equalsIgnoreCase(
-                    "alice@kanban.fr"))
-            .findFirst()
-            .orElseThrow();
+        Utilisateur alice = utilisateurService.lister()
+                .stream()
+                .filter(u -> u.getEmail().equalsIgnoreCase(
+                        "alice@kanban.fr"))
+                .findFirst()
+                .orElseThrow();
 
-    Long aliceId = alice.getId();
+        Long aliceId = alice.getId();
 
-    List<Long> tachesDeTest = new ArrayList<>();
-    List<Long> tachesEnCours = new ArrayList<>();
+        List<Long> tachesDeTest = new ArrayList<>();
+        List<Long> tachesEnCours = new ArrayList<>();
 
-    try {
+        try {
 
-        // 1. Remplir la capacité disponible d'Alice
+            // 1. Remplir la capacité disponible d'Alice
 
-        long nombreActuel =
-                tacheService.compterEnCoursPour(aliceId);
+            long nombreActuel =
+                    tacheService.compterEnCoursPour(aliceId);
 
-        int limite = tacheService.getLimiteWip();
+            int limite = tacheService.getLimiteWip();
 
-        System.out.println("Limite WIP : " + limite);
+            System.out.println("Limite WIP : " + limite);
 
-        for (long i = nombreActuel; i < limite; i++) {
+            for (long i = nombreActuel; i < limite; i++) {
 
-            Tache t = tacheService.creer(
-                    "Tâche temporaire US-10",
+                Tache t = tacheService.creer(
+                        "Tâche temporaire US-10",
+                        null,
+                        Priorite.MOYENNE,
+                        null
+                );
+
+                tachesDeTest.add(t.getId());
+
+                tacheService.assigner(t.getId(), aliceId);
+
+                tacheService.changerStatut(
+                        t.getId(), Statut.EN_COURS);
+
+                tachesEnCours.add(t.getId());
+            }
+
+            System.out.println("Tâches en cours d'Alice : "
+                    + tacheService.compterEnCoursPour(aliceId));
+
+            // 2. Créer une tâche supplémentaire
+
+            Tache supplementaire = tacheService.creer(
+                    "Tâche supplémentaire US-10",
+                    null,
+                    Priorite.HAUTE,
+                    null
+            );
+
+            tachesDeTest.add(supplementaire.getId());
+
+            tacheService.assigner(
+                    supplementaire.getId(), aliceId);
+
+            // 3. Tester le refus du changement de statut
+
+            try {
+
+                tacheService.changerStatut(
+                        supplementaire.getId(), Statut.EN_COURS);
+
+                System.out.println("ECHEC : limite non respectée");
+                return;
+
+            } catch (LimiteWipException e) {
+
+                System.out.println(
+                        "Changement refusé : " + e.getMessage());
+            }
+
+            // 4. Tester le refus d'une assignation
+
+            Tache nonAssignee = tacheService.creer(
+                    "Tâche non assignée US-10",
                     null,
                     Priorite.MOYENNE,
                     null
             );
 
-            tachesDeTest.add(t.getId());
-
-            tacheService.assigner(t.getId(), aliceId);
+            tachesDeTest.add(nonAssignee.getId());
 
             tacheService.changerStatut(
-                    t.getId(), Statut.EN_COURS);
+                    nonAssignee.getId(), Statut.EN_COURS);
 
-            tachesEnCours.add(t.getId());
-        }
+            try {
 
-        System.out.println("Tâches en cours d'Alice : "
-                + tacheService.compterEnCoursPour(aliceId));
+                tacheService.assigner(
+                        nonAssignee.getId(), aliceId);
 
-        // 2. Créer une tâche supplémentaire
+                System.out.println(
+                        "ECHEC : assignation acceptée");
+                return;
 
-        Tache supplementaire = tacheService.creer(
-                "Tâche supplémentaire US-10",
-                null,
-                Priorite.HAUTE,
-                null
-        );
+            } catch (LimiteWipException e) {
 
-        tachesDeTest.add(supplementaire.getId());
+                System.out.println(
+                        "Assignation refusée : " + e.getMessage());
+            }
 
-        tacheService.assigner(
-                supplementaire.getId(), aliceId);
+            // 5. Libérer une place et réessayer
 
-        // 3. Tester le refus du changement de statut
+            if (!tachesEnCours.isEmpty()) {
 
-        try {
+                tacheService.changerStatut(
+                        tachesEnCours.get(0),
+                        Statut.EN_REVUE);
 
-            tacheService.changerStatut(
-                    supplementaire.getId(), Statut.EN_COURS);
+                System.out.println(
+                        "Une place vient de se libérer.");
 
-            System.out.println("ECHEC : limite non respectée");
-            return;
+                tacheService.changerStatut(
+                        supplementaire.getId(), Statut.EN_COURS);
 
-        } catch (LimiteWipException e) {
+                System.out.println(
+                        "Changement accepté : "
+                        + tacheService.trouver(
+                                supplementaire.getId()));
 
-            System.out.println(
-                    "Changement refusé : " + e.getMessage());
-        }
+                System.out.println("Tâches en cours d'Alice : "
+                        + tacheService.compterEnCoursPour(aliceId));
 
-        // 4. Tester le refus d'une assignation
+            } else {
 
-        Tache nonAssignee = tacheService.creer(
-                "Tâche non assignée US-10",
-                null,
-                Priorite.MOYENNE,
-                null
-        );
+                System.out.println(
+                        "Alice était déjà à sa limite : "
+                        + "test de libération ignoré.");
+            }
 
-        tachesDeTest.add(nonAssignee.getId());
+        } finally {
 
-        tacheService.changerStatut(
-                nonAssignee.getId(), Statut.EN_COURS);
-
-        try {
-
-            tacheService.assigner(
-                    nonAssignee.getId(), aliceId);
-
-            System.out.println(
-                    "ECHEC : assignation acceptée");
-            return;
-
-        } catch (LimiteWipException e) {
-
-            System.out.println(
-                    "Assignation refusée : " + e.getMessage());
-        }
-
-        // 5. Libérer une place et réessayer
-
-        if (!tachesEnCours.isEmpty()) {
-
-            tacheService.changerStatut(
-                    tachesEnCours.get(0),
-                    Statut.EN_REVUE);
-
-            System.out.println(
-                    "Une place vient de se libérer.");
-
-            tacheService.changerStatut(
-                    supplementaire.getId(), Statut.EN_COURS);
-
-            System.out.println(
-                    "Changement accepté : "
-                    + tacheService.trouver(
-                            supplementaire.getId()));
-
-            System.out.println("Tâches en cours d'Alice : "
-                    + tacheService.compterEnCoursPour(aliceId));
-
-        } else {
-
-            System.out.println(
-                    "Alice était déjà à sa limite : "
-                    + "test de libération ignoré.");
-        }
-
-    } finally {
-
-        // Nettoyer les tâches temporaires de la démo
-        for (Long id : tachesDeTest) {
-            tacheService.supprimer(id);
+            // Nettoyer les tâches temporaires de la démo
+            for (Long id : tachesDeTest) {
+                tacheService.supprimer(id);
+            }
         }
     }
-}
+
+    private void demoTriPagination() {
+        System.out.println("\n=== US-11 : Tri et pagination ===");
+
+        Page<Tache> page1 = tacheService.listerPage(0, 2, "id", true);
+
+        System.out.println("--- Première page ---");
+        page1.getContent().forEach(System.out::println);
+
+        Page<Tache> page2 = tacheService.listerPage(1, 2, "id", true);
+
+        System.out.println("--- Deuxième page ---");
+        page2.getContent().forEach(System.out::println);
+
+        System.out.println("Nombre total de tâches : " + page1.getTotalElements());
+        System.out.println("Nombre total de pages : " + page1.getTotalPages());
+    }
 }

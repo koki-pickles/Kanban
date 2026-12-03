@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -94,15 +95,9 @@ public class Tache implements Comparable<Tache> {
 
     /** Pas d'id : la base l'attribue au premier save. */
     public Tache(String titre, String description, Priorite priorite, LocalDate echeance) {
-        if (titre == null || titre.isBlank()) {
-            throw new IllegalArgumentException("Le titre est obligatoire");
-        }
-        if (priorite == null) {
-            throw new IllegalArgumentException("La priorité est obligatoire");
-        }
-        this.titre = titre;
-        this.description = description;
-        this.priorite = priorite;
+        setTitre(titre);
+        setDescription(description);
+        setPriorite(priorite);
         this.echeance = echeance;
     }
 
@@ -134,7 +129,11 @@ public class Tache implements Comparable<Tache> {
         if (etiquette == null || etiquette.isBlank()) {
             throw new IllegalArgumentException("Étiquette vide");
         }
-        etiquettes.add(etiquette.trim().toLowerCase());
+        String etiquetteNormalisee = etiquette.trim().toLowerCase(Locale.ROOT);
+        if (etiquetteNormalisee.length() > 255) {
+            throw new IllegalArgumentException("Une étiquette ne doit pas dépasser 255 caractères");
+        }
+        etiquettes.add(etiquetteNormalisee);
     }
 
     /** En retard : échéance dépassée et tâche non terminée. */
@@ -173,10 +172,18 @@ public class Tache implements Comparable<Tache> {
         if (titre == null || titre.isBlank()) {
             throw new IllegalArgumentException("Le titre est obligatoire");
         }
+        if (titre.length() > 100) {
+            throw new IllegalArgumentException("Le titre ne doit pas dépasser 100 caractères");
+        }
         this.titre = titre;
     }
 
-    public void setDescription(String description) { this.description = description; }
+    public void setDescription(String description) {
+        if (description != null && description.length() > 1000) {
+            throw new IllegalArgumentException("La description ne doit pas dépasser 1000 caractères");
+        }
+        this.description = description;
+    }
     public void setPriorite(Priorite priorite) {
         if (priorite == null) {
             throw new IllegalArgumentException(

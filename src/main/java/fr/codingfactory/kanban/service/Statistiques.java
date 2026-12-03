@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -107,16 +106,18 @@ public class Statistiques {
                 .min(Comparator.comparing(Tache::getEcheance));
     }
 
-    /** Une ligne par personne : « Alice : Tâche A, Tâche B », noms triés. */
+    /** Une ligne par personne, avec l'identifiant pour distinguer les homonymes. */
     public String resumeParUtilisateur() {
-        Map<String, String> titresParNom = taches.stream()
+        Map<Utilisateur, String> titresParUtilisateur = taches.stream()
                 .filter(t -> t.getAssigne() != null)
                 .collect(Collectors.groupingBy(
-                        t -> t.getAssigne().getNom(),
-                        TreeMap::new,
+                        Tache::getAssigne,
                         Collectors.mapping(Tache::getTitre, Collectors.joining(", "))));
-        return titresParNom.entrySet().stream()
-                .map(e -> e.getKey() + " : " + e.getValue())
+        Comparator<Utilisateur> ordre = Comparator.comparing(Utilisateur::getNom)
+                .thenComparing(Utilisateur::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+        return titresParUtilisateur.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(ordre))
+                .map(e -> e.getKey().getNom() + " (#" + e.getKey().getId() + ") : " + e.getValue())
                 .collect(Collectors.joining("\n"));
     }
 

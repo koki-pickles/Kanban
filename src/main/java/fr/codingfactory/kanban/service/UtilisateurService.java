@@ -26,10 +26,11 @@ public class UtilisateurService {
     }
 
     public Utilisateur creer(String nom, String email) {
-        if (utilisateurs.existsByEmailIgnoreCase(email)) {     // une requête, pas un parcours
-            throw new EmailDejaUtiliseException(email);
+        Utilisateur utilisateur = new Utilisateur(nom, email);
+        if (utilisateurs.existsByEmailIgnoreCase(utilisateur.getEmail())) {
+            throw new EmailDejaUtiliseException(utilisateur.getEmail());
         }
-        return utilisateurs.save(new Utilisateur(nom, email));   // save renvoie l'entité avec son id
+        return utilisateurs.save(utilisateur);   // save renvoie l'entité avec son id
     }
 
     public Utilisateur trouver(Long id) {
