@@ -54,6 +54,22 @@ public class TacheService {
         return taches.save(t);      // INSERT : la base attribue l'id
     }
 
+    public Tache modifier(Long id,
+                          String titre,
+                          String description,
+                          Priorite priorite,
+                          LocalDate echeance) {
+
+        Tache t = trouver(id);
+
+        t.setTitre(titre);
+        t.setDescription(description);
+        t.setPriorite(priorite);
+        t.setEcheance(echeance);
+
+        return taches.save(t);
+    }
+
     /** Peut lever TransitionInvalideException (règle du jour 1). */
     public Tache changerStatut(Long id, Statut nouveau) {
         Tache t = trouver(id);

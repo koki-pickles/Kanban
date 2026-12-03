@@ -173,7 +173,13 @@ public class Tache implements Comparable<Tache> {
     }
 
     public void setDescription(String description) { this.description = description; }
-    public void setPriorite(Priorite priorite) { this.priorite = priorite; }
+    public void setPriorite(Priorite priorite) {
+        if (priorite == null) {
+            throw new IllegalArgumentException(
+                    "La priorité est obligatoire");
+        }
+        this.priorite = priorite;
+    }
     public void setEcheance(LocalDate echeance) { this.echeance = echeance; }
     public void setProjet(Projet projet) { this.projet = projet; }
 
