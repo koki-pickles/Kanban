@@ -37,7 +37,7 @@ https://github.com/users/koki-pickles/projects/2/views/1
   puis démonstration des fonctionnalités. Les tâches temporaires sont supprimées après les essais.
 - Lancements suivants : affichage des données enregistrées, sans changement automatique de statut
   ni ajout de données de démonstration. Un tableau sans tâche et des utilisateurs existants est accepté.
-- Le menu propose lister, créer, faire avancer, rechercher et trier/paginer les tâches.
+- Le menu propose lister, créer, faire avancer, rechercher, trier/paginer et assigner les tâches.
 - `0` ou la fin de saisie (`Ctrl+D` sous Linux) ferme l'application et la connexion à la base.
 - Repartir d'une base neuve : arrêter l'application et supprimer le dossier `data/`.
 

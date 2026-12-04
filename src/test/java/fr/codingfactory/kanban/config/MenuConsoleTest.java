@@ -3,6 +3,7 @@ package fr.codingfactory.kanban.config;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
+import fr.codingfactory.kanban.model.Utilisateur;
 import fr.codingfactory.kanban.service.TacheService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -76,5 +77,16 @@ class MenuConsoleTest {
                 .thenReturn(new Tache("Test", null, Priorite.MOYENNE, null));
         executer("3\n3000000000\nEN_COURS\n0\n", service);
         verify(service).changerStatut(3_000_000_000L, Statut.EN_COURS);
+    }
+
+    @Test
+    void transmetLAssignationAuService() {
+        TacheService service = mock(TacheService.class);
+        Tache tache = new Tache("Test", null, Priorite.MOYENNE, null);
+        tache.assigner(new Utilisateur("Alice", "alice@test.fr"));
+        when(service.assigner(1L, 2L)).thenReturn(tache);
+        String sortie = executer("6\n1\n2\n0\n", service);
+        verify(service).assigner(1L, 2L);
+        assertTrue(sortie.contains("Assignée à Alice"));
     }
 }

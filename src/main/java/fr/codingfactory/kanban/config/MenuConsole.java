@@ -45,6 +45,7 @@ public class MenuConsole implements CommandLineRunner {
                     case 3 -> faireAvancer();
                     case 4 -> rechercher();
                     case 5 -> listerAvecPagination();
+                    case 6 -> assigner();
                     case 0 -> continuer = false;
                     default -> System.out.println("Choix inconnu");
                 }
@@ -86,6 +87,7 @@ public class MenuConsole implements CommandLineRunner {
                 ║  3. Faire avancer  ║
                 ║  4. Rechercher     ║
                 ║  5. Tri/Pagination ║
+                ║  6. Assigner       ║
                 ║  0. Quitter        ║
                 ╚════════════════════╝""" + RESET);
     }
@@ -116,6 +118,14 @@ public class MenuConsole implements CommandLineRunner {
         long id = Long.parseLong(lireTexte("Id de la tâche :"));
         Statut statut = lireEnum("Nouveau statut", Statut.class);
         System.out.println(VERT + "Modifiée : " + tacheService.changerStatut(id, statut) + RESET);
+    }
+
+    /** Utilisateur inconnu ou limite WIP : c'est TacheService qui refuse, pas le menu. */
+    private void assigner() {
+        long id = Long.parseLong(lireTexte("Id de la tâche :"));
+        long utilisateurId = Long.parseLong(lireTexte("Id de l'utilisateur :"));
+        Tache t = tacheService.assigner(id, utilisateurId);
+        System.out.println(VERT + "Assignée à " + t.getAssigne().getNom() + " : " + t + RESET);
     }
 
     private void rechercher() {
