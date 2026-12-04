@@ -4,6 +4,9 @@ import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
 import fr.codingfactory.kanban.service.ChargeUtilisateur;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,6 +19,20 @@ import java.util.List;
  * JpaRepository fournit déjà save, findById, findAll, existsById, deleteById, count...
  */
 public interface TacheRepository extends JpaRepository<Tache, Long> {
+
+    // ---------- Bonus : supprimer le N + 1 avec @EntityGraph ----------
+    // On redéclare findAll uniquement pour y poser l'annotation :
+    // étiquettes, assigné et projet arrivent dans la MÊME requête (left join).
+
+    /** Utilisé par TacheService.lister() : 1 requête au lieu de 1 + N. */
+    @Override
+    @EntityGraph(attributePaths = {"etiquettes", "assigne", "projet"})
+    List<Tache> findAll();
+
+    /** Utilisé par TacheService.listerPage() (US-11) : 1 requête + 1 count. */
+    @Override
+    @EntityGraph(attributePaths = {"etiquettes", "assigne", "projet"})
+    Page<Tache> findAll(Pageable pageable);
 
     // ---------- Méthodes dérivées : la requête est déduite du nom ----------
 
@@ -40,6 +57,7 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
 
     // ---------- JPQL : recherche multicritère, chaque critère null est ignoré ----------
 
+    @EntityGraph(attributePaths = {"etiquettes", "assigne", "projet"})
     @Query("""
             select distinct t from Tache t
               left join t.assigne a
